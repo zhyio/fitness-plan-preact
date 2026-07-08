@@ -124,6 +124,35 @@ function ExerciseCard({ ex, idx, onToggle, onDelete, onTechnique }: ExerciseCard
   </div>;
 }
 
+interface OverviewExerciseRowProps {
+  ex: Exercise;
+  onToggle: (setIdx: number, el: HTMLElement) => void;
+  onTechnique: () => void;
+}
+
+function OverviewExerciseRow({ ex, onToggle, onTechnique }: OverviewExerciseRowProps) {
+  ensureCompletedSets(ex);
+  const counts = getSetCounts(ex);
+  const hasTechnique = Boolean((ex.technique || '').trim());
+  return <div class={`overview-exercise${counts.targetDone === ex.sets ? ' all-done' : ''}`}>
+    <div class="overview-exercise-main">
+      <div class="overview-exercise-name">{ex.name}</div>
+      <button class={`overview-note${hasTechnique ? ' has-note' : ''}`} type="button" onClick={onTechnique}>要领</button>
+      <div class="overview-exercise-meta">{ex.weight}kg · {ex.reps}次 × {ex.sets}组</div>
+    </div>
+    <div class="overview-set-row">
+      {ex.completedSets.map((done, setIdx) => {
+        const isBonus = setIdx >= ex.sets;
+        return <button
+          type="button"
+          class={`overview-set${done ? ' done' : ''}${isBonus ? ' bonus' : ''}`}
+          onClick={event => onToggle(setIdx, event.currentTarget as HTMLElement)}
+        >{done ? '✓' : setIdx + 1}</button>;
+      })}
+    </div>
+  </div>;
+}
+
 interface AddExerciseModalProps {
   open: boolean;
   part: Part;
@@ -581,12 +610,12 @@ export function App() {
       </div>
       <div class="sync-status" data-state={snapshot.syncState} aria-live="polite">
         <span class="sync-dot" aria-hidden="true" />
-        <span>{snapshot.syncText}</span>
+        <span class="sync-label">{snapshot.syncText}</span>
       </div>
       <div class="progress-bar"><div class="progress-fill" style={{ width: `${currentProgress.pct}%` }} /></div>
     </header>
 
-    <main class={`tab-panels${mode === 'split' ? ' split-mode' : ''}`}>
+    <main class="tab-panels">
       {mode === 'overview' ? <section class="tab-panel active">
         {!overviewParts.length ? <div class="overview-empty">在下方选择今天要练的部位<br />训练计划会在这里显示</div> : <div class="overview-content">
           {overviewParts.map(part => {
@@ -597,9 +626,8 @@ export function App() {
                 <div class="overview-group-title">{LABELS[part]}</div>
                 <span class="overview-group-progress">{groupProgress.done}/{groupProgress.total} 组{groupProgress.bonusDone ? ` · +${groupProgress.bonusDone}` : ''} · {groupProgress.pct}%</span>
               </div>
-              {!exercises.length ? <div class="overview-empty" style={{ padding: '24px 0' }}>还没有训练动作，切到「分化」模式添加</div> : exercises.map((ex, idx) => <ExerciseCard
+              {!exercises.length ? <div class="overview-empty" style={{ padding: '24px 0' }}>还没有训练动作，切到「分化」模式添加</div> : exercises.map((ex, idx) => <OverviewExerciseRow
                 ex={ex}
-                idx={idx}
                 onToggle={(setIdx, el) => toggleSet(part, idx, setIdx, el)}
                 onTechnique={() => setTechniqueTarget({ part, idx })}
               />)}
@@ -620,11 +648,6 @@ export function App() {
       </section>}
     </main>
 
-    {mode === 'split' ? <button class="fab" type="button" aria-label="添加动作" onClick={() => { setAddTemplate(null); setAddOpen(true); }}>+</button> : null}
-    <div class={`part-rail${mode !== 'split' ? ' hidden' : ''}`} aria-label="部位快捷切换">
-      {PARTS.map(part => <button type="button" class={`part-shortcut${part === activeTab ? ' active' : ''}`} style={{ '--part-color': partColor(part) } as preact.JSX.CSSProperties} aria-label={`切换到${LABELS[part]}部训练`} onClick={() => switchPart(part)}>{LABELS[part]}</button>)}
-    </div>
-
     <nav class="bottom-nav">
       <div class="chip-row">
         {PARTS.map(part => {
@@ -635,6 +658,17 @@ export function App() {
       <div class="mode-bar">
         <button class={`mode-tab${mode === 'overview' ? ' active' : ''}`} type="button" onClick={() => switchMode('overview')}><OverviewIcon />总览</button>
         <button class={`mode-tab${mode === 'split' ? ' active' : ''}`} type="button" onClick={() => switchMode('split')}><SplitIcon />分化</button>
+        <button
+          class="mode-add"
+          type="button"
+          aria-label="添加动作"
+          disabled={mode !== 'split'}
+          onClick={() => {
+            if (mode !== 'split') return;
+            setAddTemplate(null);
+            setAddOpen(true);
+          }}
+        >+</button>
       </div>
     </nav>
 
